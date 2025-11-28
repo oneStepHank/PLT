@@ -1,10 +1,15 @@
 from code.ast import *
 
+"""
+[contract] lookup: Id, DefrdSub -> ExprValue
+[purpose] Resolve an identifier under a deferred substitution environment. Return the bound ExprValue
+         or raise NameError if the identifier is unbound.
+[tests]
+1) lookup(Id("x"), ASub(Id("x"), NumV(1), EmptySub())) -> NumV(1)
+2) lookup(Id("y"), EmptySub()) -> raises NameError
+3) lookup(Id("f"), ASub(Id("g"), NumV(1), ASub(Id("f"), BoolV(True), EmptySub()))) -> BoolV(True)
+"""
 def lookup(name_id: Id, ds: DefrdSub) -> ExprValue:
-    """
-    [contract] lookup: Id, DefrdSub -> ExprValue
-    [purpose] Find the value bound to identifier (name_id) in environment (ds).
-    """
     # 1. If the environment is empty (MtSub)
     if isinstance(ds, MtSub):
         raise ValueError(f"Free identifier: {name_id.name}")
@@ -34,17 +39,33 @@ def num_operator(op):
         return NumV(op(lhs_val.n, rhs_val.n))
     
     return operator_func
-
-# Define num_add, num_sub, and num_mul using num_operator
+"""
+[contract] num_add/num_sub/num_mul: NumV, NumV -> NumV
+[purpose] Perform numeric arithmetic on NumV values. Each function checks that both arguments are NumV
+         and returns a new NumV with the correct result. Raise TypeError on wrong types.
+[tests]
+1) num_add(NumV(2), NumV(3)) -> NumV(5)
+2) num_sub(NumV(5), NumV(2)) -> NumV(3)
+3) num_mul(NumV(3), NumV(4)) -> NumV(12)
+"""
 num_add = num_operator(lambda x, y: x + y)
 num_sub = num_operator(lambda x, y: x - y)
 num_mul = num_operator(lambda x, y: x * y)
 
+
+"""
+[contract] free_vars: Expr -> set[str]
+[purpose] Compute the set of free variable names in the given expression.
+[tests]
+1) free_vars(Num(1)) -> set()
+2) free_vars(Id("x")) -> {"x"}
+3) free_vars(Fun(Id("x"), Add(Id("x"), Id("y")))) -> {"y"}
+"""
 def free_vars(expr: Expr, bound_set: set) -> set:
     if isinstance(expr, Num):
         return set()
     
-    if isinstance(expr, BoolV):
+    if isinstance(expr, BoolE):
         return set()
 
     elif isinstance(expr, Id):
@@ -52,7 +73,7 @@ def free_vars(expr: Expr, bound_set: set) -> set:
             return {expr.name}
         return set()
 
-    elif isinstance(expr, (Add, Sub, Eq, OrOp)):
+    elif isinstance(expr, (Add, Sub, Mul, Eq, OrOp)):
         return free_vars(expr.lhs, bound_set) | free_vars(expr.rhs, bound_set)
     
     elif isinstance(expr, IfExp):
@@ -75,11 +96,22 @@ def free_vars(expr: Expr, bound_set: set) -> set:
     else:
         raise TypeError(f"Unknown expression for free_vars: {expr}")
 
-
+"""
+[contract] isRecursion: Id, Expr -> bool
+[purpose] Determine whether the given binding name occurs free in the value expression.
+[tests]
+1) isRecursion(Id("f"), Fun(Id("x"), App(Id("f"), Id("x")))) -> True
+2) isRecursion(Id("x"), Num(1)) -> False
+3) isRecursion(Id("y"), With(Id("y"), Num(1), Id("y"))) -> False 
+"""
 def isRecursion(name: Id, val: Expr) -> bool:
     fvs_in_val = free_vars(val, set())
     return name.name in fvs_in_val
 
+"""
+[contract] build_mk_rec_ast: None -> Expr
+[purpose] Build and return the AST for the standard mk-rec combinator used to implement recursion.
+"""
 def build_mk_rec_ast() -> Expr:
     f_body = Fun(Id("x"), App(App(Id("fY"), Id("fY")), Id("x")))
     fX_body = With(Id("f"), f_body, App(Id("body-proc"), Id("f")))
@@ -89,17 +121,33 @@ def build_mk_rec_ast() -> Expr:
     
     return mk_rec_def
 
+"""
+[contract] desugar: Expr -> Expr
+[purpose] Top-level desugaring: wrap the desugared program so that mk-rec is available as 'mk-rec'.
+[tests]
+1) desugar(Num(1)) -> App(Fun(Id("mk-rec"), Num(1)), mk_rec_ast)
+2) desugar(With(...)) -> App(Fun(Id("mk-rec"), desugared-with), mk_rec_ast)
+"""
 def desugar(expr: Expr) -> Expr:
     mk_rec_definition = build_mk_rec_ast()
     desugared_body = desugar_walker(expr)
     return App(Fun(Id("mk-rec"), desugared_body), mk_rec_definition)
 
 
+"""
+[contract] desugar_walker: Expr -> Expr
+[purpose] Transform syntactic sugar constructs into core language forms (e.g. With -> App(Fun(...), ...))
+         and handle special desugaring for recursive with (mk-rec) when needed.
+[tests]
+1) desugar_walker(Num(1)) -> Num(1)
+2) desugar_walker(With(Id("x"), Num(5), Add(Id("x"), Num(1)))) -> App(Fun(Id("x"), Add(Id("x"), Num(1))), Num(5))
+3) desugar_walker(Fun(Id("x"), Add(Id("x"), Num(1)))) -> Fun(Id("x"), Add(Id("x"), Num(1)))
+"""
 def desugar_walker(expr: Expr) -> Expr:
-    if isinstance(expr, (Num, Id)):
+    if isinstance(expr, (Num, Id, BoolE)):
         return expr
 
-    elif isinstance(expr, (Add, Sub, Eq, OrOp)):
+    elif isinstance(expr, (Add, Sub, Mul, Eq, OrOp)):
         return expr.__class__(desugar_walker(expr.lhs), desugar_walker(expr.rhs))
     
     elif isinstance(expr, IfExp):

@@ -5,6 +5,7 @@ class ExprValue:
     pass
 
 class NumV(ExprValue):
+    __match_args__ = ('n',)
     """NumV"""
     def __init__(self, n):
         self.n = n
@@ -12,6 +13,7 @@ class NumV(ExprValue):
         return f"NumV({self.n})"
 
 class BoolV(ExprValue):
+    __match_args__ = ('v',)
     """Represents an evaluated boolean value (True/False)."""
     def __init__(self, v: bool):
         self.v = v
@@ -20,6 +22,7 @@ class BoolV(ExprValue):
 
 class ClosureV(ExprValue):
     """Represents an evaluated function value (closure)."""
+    __match_args__ = ('param', 'body', 'ds')
     def __init__(self, param, body, ds):
         self.param = param
         self.body = body
@@ -61,14 +64,29 @@ class Expr:
     """Base class for all AST expressions."""
     pass
 
+class ArithmeticExpr(Expr):
+    __match_args__ = ('lhs', 'rhs')
+    pass
+class CompareExpr(Expr):
+    __match_args__ = ('lhs', 'rhs')
+    pass 
+
 class Num(Expr):
     """Numeric literal (e.g., 5)."""
+    __match_args__ = ('n',)
     def __init__(self, n):
         self.n = n
     def __repr__(self):
         return f"Num({self.n})"
+class BoolE(Expr):
+    """Boolean literal (e.g., True, False)."""
+    __match_args__ = ('v',)
+    def __init__(self, v):
+        self.n = v
+    def __repr__(self):
+        return f"Num({self.v})"
 
-class Add(Expr):
+class Add(ArithmeticExpr):
     """Addition (e.g., {+ lhs rhs})."""
     def __init__(self, lhs, rhs):
         self.lhs = lhs
@@ -76,7 +94,7 @@ class Add(Expr):
     def __repr__(self):
         return f"Add({self.lhs}, {self.rhs})"
 
-class Sub(Expr):
+class Sub(ArithmeticExpr):
     """Subtraction (e.g., {- lhs rhs})."""
     def __init__(self, lhs, rhs):
         self.lhs = lhs
@@ -84,7 +102,7 @@ class Sub(Expr):
     def __repr__(self):
         return f"Sub({self.lhs}, {self.rhs})"
 
-class Mul(Expr):
+class Mul(ArithmeticExpr):
     """Multiple (e.g., {* lhs rhs})."""
     def __init__(self, lhs, rhs):
         self.lhs = lhs
@@ -101,6 +119,7 @@ class Id(Expr):
 
 class Fun(Expr):
     """Function definition (e.g., {fun {param} body})."""
+    __match_args__ = ('param','body')
     def __init__(self, param, body):
         self.param = param
         self.body = body
@@ -109,6 +128,7 @@ class Fun(Expr):
 
 class App(Expr):
     """Function application (e.g., {ftn arg})."""
+    __match_args__ = ('ftn','arg')
     def __init__(self, ftn, arg):
         self.ftn = ftn
         self.arg = arg
@@ -122,6 +142,7 @@ class With(Expr):
     App(Fun(...)). The desugar function inspects With to determine recursion.
     (e.g., {with {name value} body})
     """
+    __match_args__ = ('name','value','body')
     def __init__(self, name, value, body):
         self.name = name
         self.value = value
@@ -129,7 +150,7 @@ class With(Expr):
     def __repr__(self):
         return f"With({self.name}, {self.value}, {self.body})"
 
-class Eq(Expr):
+class Eq(CompareExpr):
     """Equality comparison operator (e.g., {= lhs rhs})."""
     def __init__(self, lhs, rhs):
         self.lhs = lhs
@@ -137,7 +158,7 @@ class Eq(Expr):
     def __repr__(self):
         return f"Eq({self.lhs}, {self.rhs})"
 
-class OrOp(Expr):
+class OrOp(CompareExpr):
     """Logical 'or' operator (e.g., {or lhs rhs})."""
     def __init__(self, lhs, rhs):
         self.lhs = lhs
@@ -147,6 +168,7 @@ class OrOp(Expr):
 
 class IfExp(Expr):
     """If expression (e.g., {if test then else})."""
+    __match_args__ = ('test','then_e','else_e')
     def __init__(self, test, then_e, else_e):
         self.test = test
         self.then_e = then_e

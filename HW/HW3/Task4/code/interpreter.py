@@ -2,61 +2,58 @@ from code.ast import *
 from code.utils import *
 
 """
-    [contract] interp: Expr, DefrdSub -> ExprValue
-    [purpose] Evaluate an abstract syntax tree (Expr) within the environment.
+[contract] interp: Expr, DefrdSub -> ExprValue
+[purpose] Evaluate an AST (Expr) under a deferred substitution environment (DefrdSub).
+         Returns an ExprValue such as NumV, BoolV, or ClosureV. Raises TypeError for mismatches.
+[tests]
+1) interp(Num(42), MtSub()) -> NumV(42)
+2) interp(BoolE(True), MtSub()) -> BoolV(True)
+3) interp(Add(Num(2), Num(3)), MtSub()) -> NumV(5)
+4) interp(IfExp(Eq(Num(0), Num(0)), Num(1), Num(2)), MtSub()) -> NumV(1)
+5) interp(App(Fun(Id('x'), Add(Id('x'), Num(1))), Num(4)), MtSub()) -> NumV(5)
 """
 def interp(expr: Expr, ds: DefrdSub) -> ExprValue:
-    if isinstance(expr, Num):
-        return NumV(expr.n)
-    elif isinstance(expr, Add):
-        return num_add(interp(expr.lhs, ds), interp(expr.rhs, ds))
-    elif isinstance(expr, Sub):
-        return num_sub(interp(expr.lhs, ds), interp(expr.rhs, ds))
-    elif isinstance(expr, Id):
-        return lookup(expr, ds)
-    elif isinstance(expr, Fun):
-        return ClosureV(expr.param, expr.body, ds)
-    elif isinstance(expr, App):
-        f_val = interp(expr.ftn, ds)
-        a_val = interp(expr.arg, ds)
-        if not isinstance(f_val, ClosureV):
-            raise TypeError("Expected a function")
-        new_ds = ASub(f_val.param, a_val, f_val.ds)
-        return interp(f_val.body, new_ds)
+    match expr:
+        case Num(n): return NumV(n)
+        case BoolE(v): return BoolV(v)
+        case ArithmeticExpr(lhs, rhs) as arithmetic_expr:
+            lhs_e = interp(lhs,ds); rhs_e = interp(rhs, ds)
+            match arithmetic_expr:
+                case Add(): return num_add(lhs_e,rhs_e)
+                case Sub(): return num_sub(lhs_e,rhs_e)
+                case Mul(): return num_mul(lhs_e,rhs_e)
+                case _: raise TypeError(f"Arithmetics Expression Error: {arithmetic_expr}") 
+        case CompareExpr(lhs, rhs) as compare_expr:
+            match compare_expr:
+                case Eq(): 
+                    lhs_e = interp(lhs,ds); rhs_e = interp(rhs, ds)
+                    if(not isinstance(lhs_e, NumV) or not isinstance(rhs_e, NumV)):
+                        raise TypeError(f"Compare expression type: {compare_expr} error")
+                    return BoolV(lhs_e.n == rhs_e.n)
+                case OrOp():
+                    lhs_e = interp(lhs,ds)
+                    if not isinstance(lhs_e, BoolV): raise  TypeError(f"Not Bool Expression: {lhs_e}")
+                    match lhs_e:
+                        case BoolV(True): return BoolV(True)
+                        case _: 
+                            rhs_e = interp(rhs, ds)
+                            if not isinstance(rhs_e, BoolV): raise TypeError(f"Not Bool Expression: {rhs_e}")
+                            return rhs_e
+        case Id(): return lookup(expr, ds)
+        case With(name, value, body): 
+            v_val = interp(value, ds)
+            return interp(body, ASub(name, v_val, ds))
+        case Fun(p,b): return ClosureV(p,b,ds)
+        case App(fn, arg): 
+            f_val = interp(fn,ds); a_val = interp(arg, ds)
+            match f_val:
+                case ClosureV(p,b,ds2): return interp(b, ASub(p, a_val,ds2))
+                case _: raise TypeError("Expected a function")
+        case IfExp(t, te, ee):
+            test_expr = interp(t,ds)
+            match test_expr:
+                case BoolV(True): return interp(te,ds)
+                case BoolV(False): return interp(ee,ds)
+                case _: raise TypeError(f"Invalid expression type: {expr}") 
+        case _: raise TypeError(f"Invalid expression type: {expr}") 
     
-    elif isinstance(expr, With):
-        a_val = interp(expr.value, ds)
-        new_ds = ASub(expr.name, a_val, ds)
-        return interp(expr.body, new_ds)
-
-    elif isinstance(expr, Eq):
-        l_val = interp(expr.lhs, ds)
-        r_val = interp(expr.rhs, ds)
-        if not (isinstance(l_val, NumV) and isinstance(r_val, NumV)):
-            raise TypeError(f"Expected numbers for '=', got {l_val}, {r_val}")
-        return BoolV(l_val.n == r_val.n)
-
-    elif isinstance(expr, OrOp):
-        l_val = interp(expr.lhs, ds)
-        if not isinstance(l_val, BoolV):
-            raise TypeError(f"Expected boolean for 'or' lhs, got {l_val}")
-        
-        if l_val.v:
-            return BoolV(True)
-        else:
-            r_val = interp(expr.rhs, ds)
-            if not isinstance(r_val, BoolV):
-                raise TypeError(f"Expected boolean for 'or' rhs, got {r_val}")
-            return r_val
-
-    elif isinstance(expr, IfExp):
-        test_val = interp(expr.test, ds)
-        if not isinstance(test_val, BoolV):
-            raise TypeError(f"Expected boolean for 'if' test, got {test_val}")
-        
-        if test_val.v:
-            return interp(expr.then_e, ds)
-        else:
-            return interp(expr.else_e, ds)
-    else:
-        raise TypeError(f"Invalid expression type: {expr}")
