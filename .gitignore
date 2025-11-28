@@ -1,0 +1,69 @@
+# Scala / SBT
+target/
+project/target/
+project/project/
+lib_managed/
+src_managed/
+stage/
+dist/
+.cache/
+.bsp/
+.scala-build/
+
+# Build artifacts
+*.class
+*.jar
+*.war
+*.nar
+*.zip
+*.tar.gz
+
+# IDEs & editors
+.idea/
+*.iml
+*.iws
+.vscode/
+*.swp
+*~.nib
+.DS_Store
+Thumbs.db
+
+# IntelliJ specific
+out/
+.idea_modules/
+
+# Metals & Bloop
+.metals/
+.bloop/
+.worksheet/
+
+# Coursier / Ivy / Maven
+.coursier/
+.cache/coursier/
+.ivy2/
+.m2/
+
+# Test / coverage / reports
+logs/
+*.log
+coverage-report/
+scoverage-report/
+scoverage-data/
+target/site/
+
+# Ammonite
+.amm-cache/
+
+# Eclipse / Scala IDE
+.metadata/
+.settings/
+.recommenders
+
+# Misc
+.env
+
+*.zip
+__pycache__/
+*.cpp
+*.out
+*.code-workspace

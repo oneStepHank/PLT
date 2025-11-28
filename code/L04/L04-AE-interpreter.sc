@@ -1,0 +1,1 @@
+import $ivy.`com.lihaoyi::ammonite:3.0.2`
