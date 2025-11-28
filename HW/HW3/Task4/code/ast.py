@@ -1,6 +1,21 @@
-# 1. Expressed Values (ExprValue)
-# Values resulting from evaluation
+"""
+<Expr> ::= <num>                                   ;; Integers (e.g., -1, 0, 1, 42)
+         | <bool>                                  ;; Booleans (True, False, true, false)
+         | <id>                                    ;; Identifiers (e.g., x, fac, n)
+         | {+ <Expr> <Expr>}                       ;; Addition
+         | {- <Expr> <Expr>}                       ;; Subtraction
+         | {* <Expr> <Expr>}                       ;; Multiplication
+         | {= <Expr> <Expr>}                       ;; Equality check (returns boolean)
+         | {or <Expr> <Expr>}                      ;; Logical OR (short-circuiting)
+         | {if <Expr> <Expr> <Expr>}               ;; Conditional Expression
+         | {with {<id> <Expr>} <Expr>}             ;; Local binding (supports recursion via desugaring)
+         | {fun {<id>} <Expr>}                     ;; Function definition (Lambda)
+         | {<Expr> <Expr>}                         ;; Function application
 
+<num>  ::= ... integer literals ...
+<bool> ::= True | False | true | false
+<id>   ::= ... variable names ...
+"""
 class ExprValue:
     pass
 
@@ -108,7 +123,7 @@ class Mul(ArithmeticExpr):
         self.lhs = lhs
         self.rhs = rhs
     def __repr__(self):
-        return f"Sub({self.lhs}, {self.rhs})"
+        return f"Mul({self.lhs}, {self.rhs})"
     
 class Id(Expr):
     """Identifier (variable name) (e.g., x)."""
